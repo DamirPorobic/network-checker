@@ -106,7 +106,13 @@ func run(exeDir, exePath, configPath string) {
 	defer stop()
 
 	log.Printf("network-checker %s monitoring %s every %ds", version, target, cfg.CheckIntervalSeconds)
+	startTime := time.Now()
+	logger.AppStart(target, cfg.CheckIntervalSeconds)
+
 	m.Run(ctx)
+
+	logger.AppStop(target, time.Since(startTime))
+	log.Printf("network-checker stopped after %s", time.Since(startTime))
 }
 
 func exeLocation() (dir, path string, err error) {

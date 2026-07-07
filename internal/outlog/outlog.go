@@ -30,6 +30,22 @@ func (l *Logger) Close() error {
 	return l.file.Close()
 }
 
+// AppStart logs that monitoring has begun, marking the start of a period
+// during which outages would have been observed and logged.
+func (l *Logger) AppStart(target string, checkIntervalSeconds int) {
+	l.logger.Info("network-checker started",
+		"event", "APP_START", "target", target, "check_interval_seconds", checkIntervalSeconds)
+}
+
+// AppStop logs that monitoring has ended (graceful shutdown), marking the
+// end of a period during which outages would have been observed and logged.
+// Any gap between an AppStop and the next AppStart is a period the tool
+// wasn't running and outages couldn't be detected.
+func (l *Logger) AppStop(target string, uptime time.Duration) {
+	l.logger.Info("network-checker stopped",
+		"event", "APP_STOP", "target", target, "uptime", uptime.String())
+}
+
 func (l *Logger) OutageStart(target, iface, ssid string) {
 	l.logger.Warn("connectivity outage started",
 		"event", "OUTAGE_START", "target", target, "interface", iface, "ssid", ssid)

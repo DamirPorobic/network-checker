@@ -83,14 +83,27 @@ On first run it will:
 
 ## Log format
 
-Only state *transitions* are logged (not one line per healthy check):
+Only state *transitions* are logged (not one line per healthy check), plus an
+`APP_START`/`APP_STOP` pair around every run so gaps in the log can be told
+apart from a healthy connection: a period between an `APP_STOP` and the next
+`APP_START` is time the tool wasn't running (machine off/asleep, killed,
+etc.) and outages during it couldn't be observed, whereas silence *between*
+an `APP_START` and `APP_STOP` means the tool was watching and connectivity
+was fine.
 
 ```
+time=2026-07-07T09:00:00Z level=INFO  event=APP_START target=1.1.1.1:443 check_interval_seconds=5
 time=2026-07-07T14:32:10Z level=WARN event=OUTAGE_START target=1.1.1.1:443 interface=Wi-Fi ssid=HomeNet
 time=2026-07-07T14:33:40Z level=INFO  event=OUTAGE_END   target=1.1.1.1:443 interface=Wi-Fi ssid=HomeNet duration=1m30s
 time=2026-07-07T15:02:03Z level=WARN event=LATENCY_DEGRADED  target=1.1.1.1:443 interface=Wi-Fi ssid=HomeNet latency_ms=210
 time=2026-07-07T15:03:11Z level=INFO  event=LATENCY_RECOVERED target=1.1.1.1:443 interface=Wi-Fi ssid=HomeNet duration=1m8s latency_ms=42
+time=2026-07-07T18:00:00Z level=INFO  event=APP_STOP  target=1.1.1.1:443 uptime=9h0m0s
 ```
+
+`APP_STOP` is only written on a graceful shutdown (logoff, `Ctrl+C`, service
+stop). An abrupt termination (power loss, force-kill) won't have a matching
+`APP_STOP` line — the next `APP_START` on relaunch is still there to bound
+the gap from the other side.
 
 ## Building from source
 
