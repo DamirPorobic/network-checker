@@ -1,0 +1,5 @@
+/dist/
+/logs/
+config.json
+*.exe
+*.test

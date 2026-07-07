@@ -1,0 +1,29 @@
+{
+  "target_host": "1.1.1.1",
+  "target_port": 443,
+  "check_interval_seconds": 5,
+  "probe_timeout_ms": 2000,
+  "checks": {
+    "loss": true,
+    "latency": true
+  },
+  "loss": {
+    "consecutive_failures_for_outage": 3
+  },
+  "latency": {
+    "threshold_ms": 150,
+    "consecutive_high_for_degraded": 3
+  },
+  "log": {
+    "directory": "./logs",
+    "file_name": "outages.log",
+    "max_files": 14,
+    "max_size_mb": 5
+  },
+  "notifications": {
+    "on_outage_start": true,
+    "on_outage_end": true,
+    "on_latency_degraded": true,
+    "on_latency_recovered": true
+  }
+}
