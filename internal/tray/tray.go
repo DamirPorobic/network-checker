@@ -10,4 +10,6 @@ type Status struct {
 	Connected bool
 	LatencyMs float64
 	Target    string
+	LogDir    string
+	LogFile   string
 }

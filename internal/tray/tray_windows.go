@@ -4,6 +4,7 @@ package tray
 
 import (
 	"fmt"
+	"os/exec"
 	"time"
 
 	"github.com/getlantern/systray"
@@ -22,12 +23,20 @@ func Run(statusFn func() Status, setRunning func(bool), quit func()) {
 }
 
 func onReady(statusFn func() Status, setRunning func(bool), quit func()) {
+	// LogDir/LogFile are fixed for the life of the process, so a single
+	// snapshot up front is enough for the menu actions below.
+	initial := statusFn()
+
 	systray.SetTooltip("Network Checker")
 
 	mStatus := systray.AddMenuItem("Status: starting...", "current connectivity status")
 	mStatus.Disable()
 	systray.AddSeparator()
 	mToggle := systray.AddMenuItem("Pause monitoring", "pause or resume connectivity monitoring")
+	systray.AddSeparator()
+	mOpenFolder := systray.AddMenuItem("Open log folder", "open the folder containing the outage log")
+	mOpenFile := systray.AddMenuItem("Open log file", "open the current outage log file")
+	systray.AddSeparator()
 	mQuit := systray.AddMenuItem("Quit", "stop network-checker")
 
 	running := true
@@ -66,6 +75,10 @@ func onReady(statusFn func() Status, setRunning func(bool), quit func()) {
 			case <-mToggle.ClickedCh:
 				setRunning(!running)
 				refresh()
+			case <-mOpenFolder.ClickedCh:
+				openFolder(initial.LogDir)
+			case <-mOpenFile.ClickedCh:
+				openInNotepad(initial.LogFile)
 			case <-mQuit.ClickedCh:
 				ticker.Stop()
 				quit()
@@ -74,4 +87,19 @@ func onReady(statusFn func() Status, setRunning func(bool), quit func()) {
 			}
 		}
 	}()
+}
+
+// openFolder opens path in Explorer. Fire-and-forget: explorer.exe's own
+// exit code is unreliable, and this is a best-effort UX action, so errors
+// are ignored.
+func openFolder(path string) {
+	_ = exec.Command("explorer", path).Start()
+}
+
+// openInNotepad opens path in Notepad directly rather than relying on the
+// shell's file association for .log, which isn't registered on every
+// Windows install (explorer.exe <file> silently no-ops in that case).
+// Notepad ships with every Windows install, so this always works.
+func openInNotepad(path string) {
+	_ = exec.Command("notepad.exe", path).Start()
 }

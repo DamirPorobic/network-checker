@@ -86,7 +86,10 @@ func run(exeDir, exePath, configPath string) {
 		log.Fatalf("loading config: %v", err)
 	}
 
-	logger := outlog.New(cfg.LogPath(exeDir), cfg.Log.MaxSizeMb, cfg.Log.MaxFiles)
+	logFile := cfg.LogPath(exeDir)
+	logDir := filepath.Dir(logFile)
+
+	logger := outlog.New(logFile, cfg.Log.MaxSizeMb, cfg.Log.MaxFiles)
 	defer logger.Close()
 
 	notifier := notify.New(cfg.Notifications)
@@ -115,7 +118,14 @@ func run(exeDir, exePath, configPath string) {
 		tray.Run(
 			func() tray.Status {
 				r := m.LastResult()
-				return tray.Status{Running: !m.Paused(), Connected: r.OK, LatencyMs: r.LatencyMs, Target: target}
+				return tray.Status{
+					Running:   !m.Paused(),
+					Connected: r.OK,
+					LatencyMs: r.LatencyMs,
+					Target:    target,
+					LogDir:    logDir,
+					LogFile:   logFile,
+				}
 			},
 			func(running bool) {
 				if running {

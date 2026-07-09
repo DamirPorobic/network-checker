@@ -53,6 +53,8 @@ gives:
 - **Status** — current connectivity and latency at a glance
 - **Pause monitoring / Resume monitoring** — stops or restarts probing without
   exiting the process (nothing is logged while paused)
+- **Open log folder** — opens the folder containing the outage log in Explorer
+- **Open log file** — opens the current outage log in Notepad
 - **Quit** — stops monitoring and exits (logs `APP_STOP` first)
 
 ### Flags
