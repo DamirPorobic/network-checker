@@ -31,9 +31,15 @@ extract it anywhere, and run the executable:
 
 On first run it will:
 1. Create `config.json` next to the executable with sensible defaults if one doesn't exist.
-2. Register itself to start automatically at user logon (Windows Task Scheduler /
+2. Register itself to start automatically at user logon (Windows Startup folder /
    systemd user unit / macOS LaunchAgent — no admin/root required).
 3. Start monitoring in the foreground. On subsequent logons it starts automatically in the background.
+
+Keep the extracted folder somewhere permanent (not a temp/Downloads folder you
+might later delete) — the startup registration just points at the exe's path
+at the time you installed it, so moving or deleting it afterwards breaks
+autostart silently. If you relocate it, just run it once more from the new
+location to re-register.
 
 ### Flags
 
@@ -133,6 +139,11 @@ CGO_ENABLED=0 GOOS=darwin  GOARCH=arm64 go build -o dist/network-checker-darwin-
   On Linux, if you want it running even without an active login session, run
   `loginctl enable-linger $USER` once (not done automatically, as it can
   require elevated rights on some systems).
+- On Windows, autostart uses a launcher in the per-user Startup folder
+  (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`) rather than
+  Task Scheduler, since Task Scheduler task creation can be blocked by local
+  policy for non-admin accounts — the Startup folder cannot be. A brief
+  console flash at logon is expected and harmless.
 - Running `--uninstall` only removes the startup registration; it does not
   delete `config.json` or the log directory.
 
