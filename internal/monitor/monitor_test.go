@@ -179,3 +179,56 @@ func TestTick_FailureDoesNotDoubleCountAsLatency(t *testing.T) {
 		t.Fatalf("expected no latency events on failed probes, got %v", eventKinds(sink.events))
 	}
 }
+
+func TestPause_SkipsTicksUntilResumed(t *testing.T) {
+	cfg := config.Default()
+	cfg.Checks = config.ChecksConfig{Loss: true, Latency: false}
+
+	probeCalls := 0
+	probe := func() (bool, float64) {
+		probeCalls++
+		return true, 10
+	}
+	m := New(cfg, "1.1.1.1:443", probe, staticNetInfo("eth0", ""), nil)
+	m.now = fakeClock()
+
+	m.Pause()
+	if !m.Paused() {
+		t.Fatal("expected Paused() to be true after Pause()")
+	}
+	m.tickUnlessPaused()
+	m.tickUnlessPaused()
+	if probeCalls != 0 {
+		t.Fatalf("expected probe not to be called while paused, got %d calls", probeCalls)
+	}
+
+	m.Resume()
+	if m.Paused() {
+		t.Fatal("expected Paused() to be false after Resume()")
+	}
+	m.tickUnlessPaused()
+	if probeCalls != 1 {
+		t.Fatalf("expected probe to be called once after resuming, got %d calls", probeCalls)
+	}
+}
+
+func TestLastResult_ReflectsMostRecentTick(t *testing.T) {
+	cfg := config.Default()
+	cfg.Checks = config.ChecksConfig{Loss: true, Latency: true}
+
+	probe := func() (bool, float64) { return true, 42 }
+	m := New(cfg, "1.1.1.1:443", probe, staticNetInfo("Wi-Fi", "HomeNet"), nil)
+	m.now = fakeClock()
+
+	if zero := m.LastResult(); zero.At != (time.Time{}) {
+		t.Fatalf("expected zero Result before any Tick, got %+v", zero)
+	}
+
+	m.Tick()
+
+	got := m.LastResult()
+	want := Result{OK: true, LatencyMs: 42, Iface: "Wi-Fi", SSID: "HomeNet", At: got.At}
+	if got != want {
+		t.Fatalf("LastResult() = %+v, want %+v", got, want)
+	}
+}

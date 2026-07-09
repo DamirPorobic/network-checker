@@ -23,6 +23,7 @@ import (
 	"github.com/damirporobic/network-checker/internal/notify"
 	"github.com/damirporobic/network-checker/internal/outlog"
 	"github.com/damirporobic/network-checker/internal/probe"
+	"github.com/damirporobic/network-checker/internal/tray"
 )
 
 // version is set at build time via -ldflags "-X main.version=...".
@@ -109,7 +110,25 @@ func run(exeDir, exePath, configPath string) {
 	startTime := time.Now()
 	logger.AppStart(target, cfg.CheckIntervalSeconds)
 
-	m.Run(ctx)
+	if tray.Supported() {
+		go m.Run(ctx)
+		tray.Run(
+			func() tray.Status {
+				r := m.LastResult()
+				return tray.Status{Running: !m.Paused(), Connected: r.OK, LatencyMs: r.LatencyMs, Target: target}
+			},
+			func(running bool) {
+				if running {
+					m.Resume()
+				} else {
+					m.Pause()
+				}
+			},
+			stop,
+		)
+	} else {
+		m.Run(ctx)
+	}
 
 	logger.AppStop(target, time.Since(startTime))
 	log.Printf("network-checker stopped after %s", time.Since(startTime))

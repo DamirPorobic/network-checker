@@ -18,6 +18,7 @@ extract it, and run the binary.
 - Rotating log file with configurable location, size, and retention count
 - Every log entry is timestamped and records the active network interface/SSID
 - Desktop notifications on outage start/end and latency degraded/recovered (configurable)
+- Windows: a system tray icon shows live status (color-coded) with a menu to pause/resume monitoring or quit
 - Fully portable — single static binary, no installation
 
 ## Usage
@@ -40,6 +41,19 @@ might later delete) — the startup registration just points at the exe's path
 at the time you installed it, so moving or deleting it afterwards breaks
 autostart silently. If you relocate it, just run it once more from the new
 location to re-register.
+
+### System tray (Windows)
+
+On Windows, the app shows a tray icon the whole time it's running — look in
+the taskbar's hidden-icons overflow (the `^` arrow) if you don't see it right
+away; Windows hides new tray icons there by default. The icon is color-coded
+(green = connected, red = unreachable, gray = paused), and right-clicking it
+gives:
+
+- **Status** — current connectivity and latency at a glance
+- **Pause monitoring / Resume monitoring** — stops or restarts probing without
+  exiting the process (nothing is logged while paused)
+- **Quit** — stops monitoring and exits (logs `APP_STOP` first)
 
 ### Flags
 

@@ -4,6 +4,8 @@ package monitor
 
 import (
 	"context"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/damirporobic/network-checker/internal/config"
@@ -27,6 +29,17 @@ type NetInfoFunc func() (iface, ssid string)
 // Clock abstracts time.Now for testability.
 type Clock func() time.Time
 
+// Result is the outcome of the most recent probe, exposed for callers (e.g.
+// a tray icon) that want to display live status without participating in
+// the outage/latency state machine.
+type Result struct {
+	OK        bool
+	LatencyMs float64
+	Iface     string
+	SSID      string
+	At        time.Time
+}
+
 type Monitor struct {
 	cfg     config.Config
 	target  string
@@ -34,6 +47,11 @@ type Monitor struct {
 	netinfo NetInfoFunc
 	sinks   []EventSink
 	now     Clock
+
+	paused atomic.Bool
+
+	resultMu sync.Mutex
+	result   Result
 
 	consecutiveFail int
 	consecutiveHigh int
@@ -55,20 +73,47 @@ func New(cfg config.Config, target string, probe ProbeFunc, netinfo NetInfoFunc,
 }
 
 // Run blocks, calling Tick on the configured interval until ctx is done.
+// While Paused, ticks are skipped (no probing, no state changes) but Run
+// keeps running so it resumes on the same schedule once Resume is called.
 func (m *Monitor) Run(ctx context.Context) {
 	interval := time.Duration(m.cfg.CheckIntervalSeconds) * time.Second
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
-	m.Tick()
+	m.tickUnlessPaused()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			m.Tick()
+			m.tickUnlessPaused()
 		}
 	}
+}
+
+// Pause stops Run from ticking until Resume is called. It doesn't affect
+// direct Tick() calls.
+func (m *Monitor) Pause() { m.paused.Store(true) }
+
+// Resume undoes Pause.
+func (m *Monitor) Resume() { m.paused.Store(false) }
+
+// Paused reports whether Run is currently skipping ticks.
+func (m *Monitor) Paused() bool { return m.paused.Load() }
+
+// LastResult returns the outcome of the most recent probe, or the zero
+// Result if Tick hasn't run yet.
+func (m *Monitor) LastResult() Result {
+	m.resultMu.Lock()
+	defer m.resultMu.Unlock()
+	return m.result
+}
+
+func (m *Monitor) tickUnlessPaused() {
+	if m.paused.Load() {
+		return
+	}
+	m.Tick()
 }
 
 // Tick runs a single probe cycle and updates state, firing sink events on
@@ -76,6 +121,10 @@ func (m *Monitor) Run(ctx context.Context) {
 func (m *Monitor) Tick() {
 	ok, latencyMs := m.probe()
 	iface, ssid := m.netinfo()
+
+	m.resultMu.Lock()
+	m.result = Result{OK: ok, LatencyMs: latencyMs, Iface: iface, SSID: ssid, At: m.now()}
+	m.resultMu.Unlock()
 
 	if m.cfg.Checks.Loss {
 		m.tickLoss(ok, iface, ssid)
